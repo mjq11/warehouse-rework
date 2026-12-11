@@ -968,7 +968,7 @@ function startQR() {
 // ── 自动保存（防止刷新数据丢失） ──
 const SAVE_KEY = 'wr_draft_v1';
 // Keep legacy Clearance data in drafts and submissions without overwriting status.
-const SAVE_COLS = ['tracking','sku','qty','startTime','endTime','accessory','extracted','status','clearance','remark'];
+const SAVE_COLS = ['tracking','sku','startTime','endTime','accessory','extracted','status','clearance','remark'];
 
 function saveDraft() {
   const data = rows.map(rd => {
@@ -1020,7 +1020,7 @@ function checkDraftOnLoad() {
 }
 
 // ── 表格构建 ──
-// 扫码流转：tracking → sku → qty → startTime → endTime
+// 扫码流转：tracking → sku → startTime → endTime
 const SCAN_COLS   = ['tracking','sku','startTime','endTime'];
 const ROW_INIT    = 50;
 const DEFAULT_QTY = '1';
@@ -1031,7 +1031,7 @@ function makeRow(isPre) {
   rowCount++;
   const id = rowCount;
   const rd = {
-    id, tracking:'', sku:'', qty: DEFAULT_QTY, date: nyDateStr(),
+    id, tracking:'', sku:'', date: nyDateStr(),
     startTime:'', endTime:'', accessory:'', extracted:'', status:'', clearance:'', remark:'',
     _el: null
   };
@@ -1043,7 +1043,7 @@ function makeRow(isPre) {
     <td class="row-num">${id}</td>
     <td class="col-b"><input type="text" data-col="tracking"  data-row="${id}" placeholder="扫码 · Scan" autocomplete="off" maxlength="999"></td>
     <td><input type="text" data-col="sku"         data-row="${id}" placeholder="扫码 · Scan" autocomplete="off"></td>
-    <td><input type="text" data-col="qty"         data-row="${id}" placeholder="扫码 · Scan" autocomplete="off" value="${DEFAULT_QTY}"></td>
+    <td><input type="text" data-col="qty"         data-row="${id}" readonly tabindex="-1" value="${DEFAULT_QTY}"></td>
     <td class="col-e"><input type="text" data-col="date"       data-row="${id}" readonly tabindex="-1"></td>
     <td><input type="text" data-col="startTime"   data-row="${id}" placeholder="扫码 · Scan" autocomplete="off"></td>
     <td><input type="text" data-col="endTime"     data-row="${id}" placeholder="扫码 · Scan" autocomplete="off"></td>
@@ -1064,12 +1064,11 @@ function makeRow(isPre) {
     <td><input type="text" data-col="remark" data-row="${id}" placeholder="备注 · Remark" autocomplete="off"></td>
   `;
 
-  // 默认日期 & 实收数量
+  // 默认日期
   tr.querySelector('[data-col="date"]').value = rd.date;
-  tr.querySelector('[data-col="qty"]').value   = rd.qty;
 
   // input 事件：记录数据 & 实时计算工时
-  tr.querySelectorAll('input[data-col]').forEach(inp => {
+  tr.querySelectorAll('input[data-col]:not([readonly])').forEach(inp => {
     inp.addEventListener('input', () => {
       rd[inp.dataset.col] = inp.value.trim();
       // startTime/endTime 变化时重新计算工时
@@ -1211,7 +1210,7 @@ function collectData() {
     index: idx + 1,
     tracking: rd.tracking || '',
     sku: rd.sku || '',
-    qty: rd.qty || '',
+    qty: DEFAULT_QTY,
     date: rd.date || '',
     startTime: rd.startTime || '',
     endTime: rd.endTime || '',
@@ -1293,21 +1292,14 @@ async function submitData() {
     if (result.name) {
       alert('✅ 提交成功！数据已保存\nSubmitted successfully!');
       clearDraft();
-      // 清空已提交的数据
-      // 保留拆检日期，实收数量恢复为默认值
+      // 清空已提交的录入内容，保留拆检日期和固定数量
       const preservedDate = document.getElementById('dateInput').value;
       rows.forEach(rd => {
         rd.tracking = rd.sku = rd.startTime = rd.endTime =
         rd.status = rd.accessory = rd.extracted = rd.clearance = rd.remark = '';
-        rd.qty = DEFAULT_QTY;
-        rd._el.querySelectorAll('input').forEach(inp => {
-          if (inp.dataset.col === 'date') {
-            inp.value = preservedDate; // 保留拆检日期
-            rd.date = preservedDate;
-          } else {
-            inp.value = inp.dataset.col === 'qty' ? rd.qty : '';
-          }
-        });
+        rd.date = preservedDate;
+        rd._el.querySelector('input[data-col="date"]').value = rd.date;
+        rd._el.querySelectorAll('input:not([readonly])').forEach(inp => { inp.value = ''; });
         rd._el.querySelector('[data-col="spent"]').textContent = '';
         rd._el.querySelectorAll('select').forEach(sel => { sel.value = ''; });
       });
